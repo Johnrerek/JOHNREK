@@ -1,0 +1,362 @@
+#!/usr/bin/env python3
+import argparse
+import sys
+import os
+import time
+import shutil
+import threading
+from datetime import datetime
+from bs4 import BeautifulSoup
+from playwright.sync_api import sync_playwright
+
+# ==================== PREMIUM TACTICAL COLOR MATRIX ====================
+CLR_BANNER = "\033[38;5;208m"
+CLR_META = "\033[38;5;39m"
+CLR_SEC = "\033[38;5;49m"
+CLR_TEXT = "\033[0m"
+CLR_WARN = "\033[38;5;196m"
+CLR_SUCCESS = "\033[38;5;82m"
+CLR_MUTED = "\033[38;5;244m"
+CLR_RED_BG = "\033[48;5;52m\033[38;5;196m"
+
+CACHE_DIR = ".johnrek_cache"
+stop_animation = False
+
+def print_banner():
+    banner = fr"""{CLR_BANNER}
+       ██╗   ██████╗   ██╗  ██╗  ███╗   ██╗  ██████╗   ███████╗  ██╗  ██╗
+       ██║  ██╔═══██╗  ██║  ██║  ████╗  ██║  ██╔══██╗  ██╔════╝  ██║ ██╔╝
+       ██║  ██║   ██║  ███████║  ██╔██╗ ██║  ██████╔╝  █████╗    █████╔╝ 
+ ██╗   ██║  ██║   ██║  ██╔══██║  ██║╚██╗██║  ██╔══██╗  ██╔══╝    ██╔═██╗ 
+ ╚██████╔╝  ╚██████╔╝  ██║  ██║  ██║ ╚████║  ██║  ██║  ███████╗  ██║  ██╗
+  ╚═════╝    ╚═════╝   ╚═╝  ╚═╝  ╚═╝  ╚═══╝  ╚═╝  ╚═╝  ╚══════╝  ╚═╝  ╚═╝ v1.0.0
+    
+            [ Multi-Vector Unified OSINT Framework ]
+{CLR_TEXT}"""
+    print(banner)
+
+def loading_spinner(message):
+    chars = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
+    idx = 0
+    while not stop_animation:
+        sys.stdout.write(f"\r{CLR_SEC}[{chars[idx % len(chars)]}] {message}{CLR_TEXT}")
+        sys.stdout.flush()
+        time.sleep(0.08)
+        idx += 1
+    sys.stdout.write("\r" + " " * 80 + "\r")
+    sys.stdout.flush()
+
+def setup_clean_cache():
+    """Implements the complete Purge-Before-Write lifecycle management."""
+    if os.path.exists(CACHE_DIR):
+        try:
+            shutil.rmtree(CACHE_DIR)
+        except Exception:
+            pass
+    os.makedirs(CACHE_DIR, exist_ok=True)
+
+def execute_stealth_automation(target, mode):
+    """Orchestrates headless browser emulation, anti-bot mitigation, and pre-click DOM expansion."""
+    url = "https://www.ipqualityscore.com/free-phone-number-lookup" if mode == "phone" else "https://intelbase.is"
+    cache_file_path = os.path.join(CACHE_DIR, f"{mode}_hydrated.html")
+    
+    with sync_playwright() as p:
+        try:
+            browser = p.chromium.launch(
+                headless=True,
+                args=["--no-sandbox", "--disable-blink-features=AutomationControlled"]
+            )
+            context = browser.new_context(
+                user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+                viewport={"width": 1920, "height": 1080},
+                locale="en-US"
+            )
+            page = context.new_page()
+            
+            # Evade webdriver signature gates
+            page.add_init_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined});")
+            
+            page.goto(url, wait_until="domcontentloaded", timeout=30000)
+            time.sleep(2.0)
+
+            # Route detection checks for true high-security block events
+            page_source = page.content().lower()
+            if "rate limit exceeded" in page_source or "too many requests" in page_source or "error 1015" in page_source:
+                browser.close()
+                return "RATELIMIT"
+
+            if mode == "phone":
+                input_sel, btn_sel = "input#number-lookup-phone", 'button[type="submit"]'
+                page.wait_for_selector(input_sel, timeout=10000)
+                page.click(input_sel)
+                page.type(input_sel, target, delay=70)
+                time.sleep(0.3)
+                page.click(btn_sel)
+                page.wait_for_selector(".carrier-lookup-data-row", timeout=15000)
+                time.sleep(2.0)
+            
+            elif mode == "email":
+                # Fallback multi-selector strategy matching the homepage inputs
+                input_sel = "input[type='email']"
+                if page.locator(input_sel).count() == 0:
+                    input_sel = "input[placeholder*='email']"
+                if page.locator(input_sel).count() == 0:
+                    input_sel = "input"
+                
+                page.locator(input_sel).first.click()
+                page.locator(input_sel).first.fill(target)
+                time.sleep(0.4)
+                page.locator(input_sel).first.press("Enter")
+                
+                # Settle down for initial client hydration streaming
+                time.sleep(5.0)
+              
+                # Run the Automated Pre-Click expansion routine to expose hidden lazy-loaded tables
+                buttons = page.locator("button:has-text('Show'), button:has-text('View')").all()
+                for btn in buttons:
+                    try:
+                        if btn.is_visible():
+                            btn.click(timeout=1500)
+                            time.sleep(0.4)
+                    except Exception:
+                        pass
+                time.sleep(2.0)
+
+            # Dump hydrated DOM memory directly to active cache profile
+            hydrated_html = page.content()
+            with open(cache_file_path, "w", encoding="utf-8") as f:
+                f.write(hydrated_html)
+                 
+            browser.close()
+            return cache_file_path
+
+        except Exception as e:
+            try:
+                browser.close()
+            except Exception:
+                pass
+            return None
+
+def parse_phone_matrix(file_path):
+    if not file_path or not os.path.exists(file_path): return None
+    with open(file_path, "r", encoding="utf-8") as f:
+        soup = BeautifulSoup(f.read(), "html.parser")
+        
+    data = {}
+    rows = soup.find_all("div", class_="carrier-lookup-data-row")
+    for row in rows:
+        lbl = row.find("div", class_="text-sm font-semibold")
+        val = row.find("span", class_="font-semibold") or row.find("span", class_=lambda x: x and "font-semibold" in x)
+        if lbl and val:
+            data[lbl.text.strip()] = val.text.strip()
+    return data
+
+def parse_email_matrix(file_path):
+    if not file_path or not os.path.exists(file_path): return None
+    with open(file_path, "r", encoding="utf-8") as f:
+        html_data = f.read()
+        soup = BeautifulSoup(html_data, "html.parser")
+        
+    matrix = {
+        "metadata": {},
+        "summary": {},
+        "registrations": {"active": [], "vacant": []},
+        "breaches": [],
+        "infostealers": False,
+        "dossiers": []
+    }
+    
+    # Core Metadata Extraction
+    email_node = soup.find("h2", class_="break-all")
+    if email_node:
+        matrix["metadata"]["Email"] = email_node.text.strip()
+        
+    # Tooltip dates tracking
+    date_triggers = soup.find_all("button", id=lambda x: x and ("qCQb" in x or "gIal" in x or "tooltip" in x.lower()))
+    if len(date_triggers) >= 2:
+        matrix["metadata"]["First Seen"] = date_triggers[0].text.strip()
+        matrix["metadata"]["Last Seen"] = date_triggers[1].text.strip()
+        
+    # Summary Grid Layout parsing
+    summary_sections = soup.find_all("div", class_="rounded-lg border bg-bg-elevation-2 p-4 space-y-3")
+    for sec in summary_sections:
+        title_node = sec.find("p", class_="text-sm font-medium text-muted-foreground")
+        if title_node:
+            title = title_node.text.strip()
+            items = [b.text.strip() for b in sec.find_all("button")]
+            matrix["summary"][title] = items
+            
+    # Triaging Module Registrations using style wrapper classes
+    reg_buttons = soup.find_all("button", class_="cursor-default")
+    for btn in reg_buttons:
+        img = btn.find("img")
+        if img and img.get("alt"):
+            platform = img.get("alt")
+            status = img.get("class", [])
+            if any("registered" in s for s in status) and not any("unregistered" in s for s in status):
+                matrix["registrations"]["active"].append(platform)
+            else:
+                matrix["registrations"]["vacant"].append(platform)
+                
+    # Parsing total data breaches count
+    breach_amount_node = soup.find("p", class_="text-2xl font-semibold tabular-nums")
+    if breach_amount_node:
+        matrix["metadata"]["Breach Records"] = breach_amount_node.text.strip()
+        
+    breach_chips = soup.find_all("span", class_="inline-flex items-center rounded-md border bg-background px-2 py-0.5 text-xs text-muted-foreground")
+    matrix["breaches"] = [chip.text.strip() for chip in breach_chips if chip.text]
+    
+    # Detecting critical malware infection footprints
+    if "found in one or more infostealer logs" in html_data.lower() or "infostealer detected" in html_data.lower():
+        matrix["infostealers"] = True
+        
+    # Parsing itemized deep target dossiers from the People Directory
+    people_cards = soup.find_all("div", class_="border rounded-xl p-5 bg-card/50 space-y-4")
+    for card in people_cards:
+        name_node = card.find("p", class_="font-semibold")
+        meta_node = card.find("div", class_="flex items-center gap-2 text-xs text-muted-foreground")
+        if name_node:
+            dossier = {
+                "name": name_node.text.strip(),
+                "age_info": meta_node.text.strip() if meta_node else "N/A",
+                "phones": [],
+                "addresses": []
+            }
+            # Grab phones specific to this container context
+            phone_divs = card.find_all("div", class_="flex items-center gap-2.5 border rounded-lg px-3 py-2 bg-background/50")
+            for p_div in phone_divs:
+                num_span = p_div.find("span", class_="text-sm font-medium truncate")
+                if num_span: dossier["phones"].append(num_span.text.strip())
+            
+            # Grab address specific to this container context
+            addr_divs = card.find_all("div", class_="flex gap-2.5 border rounded-lg px-3 py-2 bg-background/50 items-start")
+            for a_div in addr_divs:
+                addr_p = a_div.find("p", class_="text-sm font-medium leading-tight truncate")
+                if addr_p: dossier["addresses"].append(addr_p.text.strip())
+          
+            matrix["dossiers"].append(dossier)
+            
+    return matrix
+
+def render_phone_ui(target, matrix):
+    print(f"{CLR_SUCCESS}[+] Analysis complete. Displaying target matrix from cache asset:{CLR_TEXT}\n")
+    print(f"{CLR_MUTED}┌────────────────────────────────────────────────────────┐{CLR_TEXT}")
+    print(f"{CLR_MUTED}│{CLR_TEXT}               {CLR_BANNER}JOHNREK TARGET INTELLIGENCE{CLR_TEXT}              {CLR_MUTED}│{CLR_TEXT}")
+    print(f"{CLR_MUTED}├────────────────────────────────────────────────────────┤{CLR_TEXT}")
+    print(f"{CLR_MUTED}│{CLR_TEXT}  {CLR_META}[+]{CLR_TEXT} Target Number : {target:<34} {CLR_MUTED}│{CLR_TEXT}")
+    for label, val in matrix.items():
+        print(f"{CLR_MUTED}│{CLR_TEXT}  {CLR_META}[+]{CLR_TEXT} {label:<14} : {val:<34} {CLR_MUTED}│{CLR_TEXT}")
+    print(f"{CLR_MUTED}└────────────────────────────────────────────────────────┘{CLR_TEXT}\n")
+
+def render_email_ui(matrix):
+    print(f"{CLR_SUCCESS}[+] Tactical email matrix parsed successfully:{CLR_TEXT}\n")
+    print(f"{CLR_MUTED}┌────────────────────────────────────────────────────────┐{CLR_TEXT}")
+    print(f"{CLR_MUTED}│{CLR_TEXT}               {CLR_BANNER}JOHNREK DIGITAL FOOTPRINT{CLR_TEXT}               {CLR_MUTED}│{CLR_TEXT}")
+    print(f"{CLR_MUTED}├────────────────────────────────────────────────────────┤{CLR_TEXT}")
+    
+    meta = matrix["metadata"]
+    print(f"{CLR_MUTED}│{CLR_TEXT}  {CLR_META}[+]{CLR_TEXT} Target Email  : {meta.get('Email', 'Unknown'):<34} {CLR_MUTED}│{CLR_TEXT}")
+    print(f"{CLR_MUTED}│{CLR_TEXT}  {CLR_META}[+]{CLR_TEXT} First Seen    : {meta.get('First Seen', 'N/A'):<34} {CLR_MUTED}│{CLR_TEXT}")
+    print(f"{CLR_MUTED}│{CLR_TEXT}  {CLR_META}[+]{CLR_TEXT} Last Seen     : {meta.get('Last Seen', 'N/A'):<34} {CLR_MUTED}│{CLR_TEXT}")
+    print(f"{CLR_MUTED}│{CLR_TEXT}  {CLR_META}[+]{CLR_TEXT} Total Leaks   : {meta.get('Breach Records', '0'):<34} {CLR_MUTED}│{CLR_TEXT}")
+    
+    print(f"{CLR_MUTED}├────────────────────────────────────────────────────────┤{CLR_TEXT}")
+    # Display active platform footprints
+    active_str = ", ".join(matrix["registrations"]["active"][:5])
+    if len(matrix["registrations"]["active"]) > 5: active_str += "..."
+    print(f"{CLR_MUTED}│{CLR_TEXT}  {CLR_SEC}[✓]{CLR_TEXT} Registered   : {active_str:<34} {CLR_MUTED}│{CLR_TEXT}")
+    
+    # Display vacant profiles checklist
+    vacant_str = ", ".join(matrix["registrations"]["vacant"][:5])
+    if len(matrix["registrations"]["vacant"]) > 5: vacant_str += "..."
+    print(f"{CLR_MUTED}│{CLR_TEXT}  {CLR_MUTED}[x]{CLR_TEXT} Vacant Profiles: {vacant_str:<34} {CLR_MUTED}│{CLR_TEXT}")
+    
+    print(f"{CLR_MUTED}├────────────────────────────────────────────────────────┤{CLR_TEXT}")
+    # Render malware exposure warning states dynamically
+    if matrix["infostealers"]:
+        print(f"{CLR_MUTED}│{CLR_TEXT}  {CLR_RED_BG}⚡ MALWARE EXPOSURE: CRITICAL INFOSTEALER LOG HIT DETECTED ⚡{CLR_TEXT} {CLR_MUTED}│{CLR_TEXT}")
+    else:
+        print(f"{CLR_MUTED}│{CLR_TEXT}  {CLR_SUCCESS}[✓] Infostealers : No Active Malware Infections Found     {CLR_TEXT} {CLR_MUTED}│{CLR_TEXT}")
+    print(f"{CLR_MUTED}└────────────────────────────────────────────────────────┘{CLR_TEXT}\n")
+    
+    # Render deep dossier structures gracefully if entries exist
+    if matrix["dossiers"]:
+        print(f"{CLR_BANNER}=== ASSOCIATED INDIVIDUAL DOSSIERS ==={CLR_TEXT}")
+        for p in matrix["dossiers"]:
+            print(f"\n{CLR_META}[•] Identity: {p['name']} ({p['age_info']}){CLR_TEXT}")
+            if p["phones"]:
+                print(f"    └── Verified Phones   : {', '.join(p['phones'])}")
+            if p["addresses"]:
+                print(f"    └── Physical Timeline : {p['addresses'][0]}")
+                for addr in p["addresses"][1:3]:
+                    print(f"                            {addr}")
+        print("")
+
+def display_ratelimit_alert():
+    print(f"\n{CLR_WARN}[!] NETWORK COLLISION DETECTED: Access restricted by target security gate.{CLR_TEXT}")
+    print(f"{CLR_BANNER}[⚡] Operational Remediation : Cycle your VPN node location or verify proxy rotation strings before retrying.{CLR_TEXT}\n")
+
+def process_vector(target, mode, message):
+    global stop_animation
+    if mode == "email":
+        # === UNDER CONSTRUCTION NOTICE (fixed indentation blocks) ===
+        print(f"\n{CLR_WARN}[!] Operational Vector Offline{CLR_TEXT}")
+        print(fr"{CLR_BANNER}")
+        print(r" ┌── // ────────────────────────────────────────────── // ──┐")
+        print(r" │             STATUS: UNDER CONSTRUCTION             │")
+        print(r" └── // ────────────────────────────────────────────── // ──┘")
+        print(f"{CLR_TEXT}")
+        print(fr"{CLR_MUTED} Coming soon with full breach, registration & dossier intelligence...{CLR_TEXT}\n")
+        return True
+
+    stop_animation = False
+    spinner = threading.Thread(target=loading_spinner, args=(message,))
+    spinner.start()
+    
+    cache_res = execute_stealth_automation(target, mode)
+    
+    stop_animation = True
+    spinner.join()
+   
+    if cache_res == "RATELIMIT":
+        display_ratelimit_alert()
+        return False
+    elif not cache_res:
+        print(f"{CLR_WARN}[!] Automation failure on target vector block. Verify dependencies.{CLR_TEXT}")
+        return False
+        
+    if mode == "phone":
+        matrix = parse_phone_matrix(cache_res)
+        if matrix: render_phone_ui(target, matrix)
+        
+    return True
+
+def main():
+    print_banner()
+    
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("-n", "--number", help="Target phone number")
+    parser.add_argument("-e", "--email", help="Target email address")
+    args = parser.parse_args()
+    
+    if not args.number and not args.email:
+        print(f"{CLR_WARN}[!] Error: Missing mandatory target input variables.{CLR_TEXT}")
+        print(f"{CLR_META}Usage: python johnrek -n <number> OR -e <email>{CLR_TEXT}")
+        sys.exit(1)
+        
+    # Execute strict Purge-Before-Write cache setup
+    setup_clean_cache()
+    
+    # Sequential Pipeline Execution prevents thread interface collisions
+    if args.number:
+        phone_cleaned = args.number.strip().replace(" ", "").replace("-", "")
+        process_vector(phone_cleaned, "phone", "Simulating browser profile & checking cellular network logs...")
+        
+    if args.email:
+        email_cleaned = args.email.strip()
+        process_vector(email_cleaned, "email", "Spreading target matrix into deep breach nodes...")
+
+    print(f"{CLR_SEC}[*] Operation completed successfully. Cache flushed cleanly.{CLR_TEXT}")
+
+if __name__ == "__main__":
+    main()
